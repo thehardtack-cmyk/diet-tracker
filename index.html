@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b1020" />
-  <title>다이어트 트래커 (로컬 전용)</title>
+  <title>다이어트 트래커 (로컬 전용 + AI)</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -42,6 +42,7 @@
       border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer;
     }
     .btn.primary { background: var(--accent); border-color: transparent; font-weight: 600; }
+    .btn.small { padding: 5px 9px; font-size: 12px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .macro { background: var(--card-2); border-radius: 12px; padding: 10px; }
     .bar-wrap {
@@ -66,6 +67,7 @@
     .modal-box {
       width: 100%; max-width: 480px; background: var(--card);
       border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 10px;
+      max-height: 90vh; overflow: auto;
     }
     .muted { color: var(--muted); font-size: 12px; }
     .over-text { color: #fca5a5; font-weight: 600; }
@@ -129,9 +131,12 @@
       <div class="muted" style="margin-top:10px;">23:00 취침 기준: 취침 3시간 전부터 가볍게 마무리</div>
     </section>
 
-    <!-- 5. 식단 기록 & 타임라인 -->
+    <!-- 5. 식단 기록 & AI 분석 -->
     <section class="card">
-      <strong>식단 메모 (칼로리, 탄, 단, 지, 당)</strong>
+      <div class="row">
+        <strong>식단 메모 (칼로리, 탄, 단, 지, 당)</strong>
+        <button class="btn" id="analyzeAiBtn" type="button">AI 분석</button>
+      </div>
       <div class="grid-2">
         <input id="kcalInput" type="number" placeholder="kcal" />
         <input id="carbInput" type="number" step="0.1" placeholder="탄수화물 g" />
@@ -142,26 +147,30 @@
         <input id="sugarInput" type="number" step="0.1" placeholder="당류 g" />
       </div>
       <div style="margin-top:8px;">
-        <textarea id="mealNote" placeholder="메뉴 메모 (선택)"></textarea>
+        <textarea id="mealNote" placeholder="예: 달걀 2개, 닭가슴살 150g (사진 없이 텍스트만 입력해도 AI 분석 가능)"></textarea>
       </div>
       <div class="row" style="margin-top:8px;">
         <input id="photoInput" type="file" accept="image/*" />
         <button class="btn primary" id="addMealBtn" type="button">추가</button>
       </div>
-      <div class="muted" style="margin-top:6px;">
-        사진은 240px 썸네일로 저장되며 90일(약 3달) 후 자동 삭제되고 수치·메모만 남습니다.
+      <div class="muted" id="aiStatus" style="margin-top:6px;">
+        사진은 240px 썸네일로 저장되며 90일 후 자동 삭제됩니다. AI 분석은 설정에 키를 넣은 뒤 동작합니다.
       </div>
       <div id="mealList" style="margin-top:12px; display:grid; gap:8px;"></div>
     </section>
   </main>
 
-  <!-- 설정 모달: 로컬 JSON 백업/병합만 제공 -->
+  <!-- 설정 모달 -->
   <div class="modal" id="settingsModal" aria-hidden="true">
     <div class="modal-box">
       <div class="row">
-        <strong>로컬 백업 · 복원</strong>
+        <strong>설정 · 로컬 백업</strong>
         <button class="btn" id="closeSettingsBtn" type="button">닫기</button>
       </div>
+      <div class="muted">Gemini API 키는 이 기기 브라우저에만 저장되며 GitHub 코드에는 포함되지 않습니다.</div>
+      <input id="apiKeyInput" type="password" placeholder="Gemini API 키 (AI Studio에서 발급)" />
+      <button class="btn" id="saveApiKeyBtn" type="button">API 키 저장</button>
+      <hr style="width:100%;border:0;border-top:1px solid var(--line);margin:4px 0;" />
       <div class="muted">JSON에는 개인 기록이 포함됩니다. GitHub 저장소나 공유 링크에는 올리지 마세요.</div>
       <label class="check-row">
         <input type="checkbox" id="excludeThumbsCheck" />
@@ -182,7 +191,9 @@
   <script>
     (() => {
       const STORAGE_KEY = "diet_tracker_local_v1";
+      const API_KEY_STORAGE = "diet_tracker_gemini_key_v1";
       const DB_NAME = "diet_tracker_db";
+      const GEMINI_MODEL = "gemini-2.5-flash";
       const THUMB_MAX_SIDE = 240;
       const THUMB_QUALITY = 0.55;
       const PHOTO_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
@@ -200,6 +211,9 @@
       let state = defaultState();
 
       const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+      const getApiKey = () => {
+        try { return (localStorage.getItem(API_KEY_STORAGE) || "").trim(); } catch (_) { return ""; }
+      };
 
       function pruneExpiredPhotos(now = Date.now()) {
         let removedCount = 0;
@@ -207,21 +221,14 @@
           const ts = Number(m.createdAt ?? m.id) || now;
           const expired = now - ts >= PHOTO_RETENTION_MS;
           if (expired && m.thumb) removedCount += 1;
-          return {
-            ...m,
-            createdAt: ts,
-            thumb: expired ? "" : (m.thumb || "")
-          };
+          return { ...m, createdAt: ts, thumb: expired ? "" : (m.thumb || "") };
         });
         return removedCount;
       }
 
       function buildExportPayload(excludeThumbs) {
         if (!excludeThumbs) return state;
-        return {
-          ...state,
-          meals: state.meals.map(({ thumb, ...rest }) => rest)
-        };
+        return { ...state, meals: state.meals.map(({ thumb, ...rest }) => rest) };
       }
 
       function saveLocal(extraMsg = "") {
@@ -283,6 +290,16 @@
         } catch (_) { render(); }
       }
 
+      async function fileToBase64(file) {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
+      }
+
       async function makeThumb(file) {
         if (!file) return "";
         const bmp = await createImageBitmap(file);
@@ -292,6 +309,62 @@
         canvas.height = Math.max(1, Math.round(bmp.height * scale));
         canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
         return canvas.toDataURL("image/jpeg", THUMB_QUALITY);
+      }
+
+      async function analyzeMealWithGemini() {
+        const apiKey = getApiKey();
+        const note = document.getElementById("mealNote").value.trim();
+        const file = document.getElementById("photoInput").files[0];
+        const statusEl = document.getElementById("aiStatus");
+
+        if (!apiKey) {
+          statusEl.textContent = "설정에서 Gemini API 키를 먼저 저장해 주세요.";
+          return;
+        }
+        if (!note && !file) {
+          statusEl.textContent = "음식 메모를 적거나 사진을 선택한 뒤 AI 분석을 눌러 주세요.";
+          return;
+        }
+
+        statusEl.textContent = "Gemini AI로 영양소를 추정하는 중...";
+        const parts = [{
+          text:
+            "한국인 식단 기준으로 아래 음식 설명이나 사진을 보고 영양소를 추정해 JSON만 반환하세요. " +
+            "스키마: {\"kcal\":숫자,\"carb\":숫자,\"prot\":숫자,\"fat\":숫자,\"sugar\":숫자,\"summary\":\"한줄요약\"}. " +
+            `음식 메모: ${note || "(없음)"}`
+        }];
+        if (file) {
+          const base64 = await fileToBase64(file);
+          parts.push({ inlineData: { mimeType: file.type || "image/jpeg", data: base64 } });
+        }
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          const parsed = JSON.parse(rawText);
+
+          document.getElementById("kcalInput").value = Math.round(Number(parsed.kcal) || 0);
+          document.getElementById("carbInput").value = round1(parsed.carb);
+          document.getElementById("protInput").value = round1(parsed.prot);
+          document.getElementById("fatInput").value = round1(parsed.fat);
+          document.getElementById("sugarInput").value = round1(parsed.sugar);
+          if (!note && parsed.summary) {
+            document.getElementById("mealNote").value = String(parsed.summary);
+          }
+          statusEl.textContent = `AI 추정 완료: ${parsed.summary || "입력칸 반영됨"} (필요시 수정 후 추가)`;
+        } catch (err) {
+          statusEl.textContent = `AI 분석 실패 (${err.message || "오류"}). 직접 숫자를 입력해 추가할 수 있습니다.`;
+        }
       }
 
       function renderMacros(totals) {
@@ -308,9 +381,7 @@
           const pct = Math.min(100, Math.round((cur / target) * 100));
           const over = Math.max(0, round1(cur - target));
           const overPct = over > 0 ? Math.min(40, Math.round((over / target) * 100)) : 0;
-          const status = over > 0
-            ? `<span class="over-text">${over}g 초과</span>`
-            : `${round1(target - cur)}g 남음`;
+          const status = over > 0 ? `<span class="over-text">${over}g 초과</span>` : `${round1(target - cur)}g 남음`;
           return `
             <div class="macro">
               <div class="row"><strong>${it.label}</strong><span class="muted">${pct}% · ${target}g</span></div>
@@ -339,9 +410,7 @@
           : "최근 기록 없음";
 
         const latestW = state.weights[state.weights.length - 1];
-        document.getElementById("latestWeightText").textContent = latestW
-          ? `최근 체중: ${latestW.kg} kg`
-          : "기록된 체중 없음";
+        document.getElementById("latestWeightText").textContent = latestW ? `최근 체중: ${latestW.kg} kg` : "기록된 체중 없음";
 
         const calPct = Math.min(100, Math.round((totals.kcal / TARGETS.kcal) * 100));
         document.getElementById("calSummary").textContent = `${Math.round(totals.kcal)} / ${TARGETS.kcal} kcal`;
@@ -350,16 +419,29 @@
 
         document.getElementById("waterText").textContent = `${state.waterMl} / ${TARGETS.water} ml`;
 
-        document.getElementById("mealList").innerHTML = state.meals.map((m) => `
+        const listEl = document.getElementById("mealList");
+        listEl.innerHTML = state.meals.map((m) => `
           <div class="macro">
             <div class="row">
               <strong>${m.kcal} kcal</strong>
-              <span class="muted">탄 ${round1(m.carb)} · 단 ${round1(m.prot)} · 지 ${round1(m.fat)} · 당 ${round1(m.sugar)}</span>
+              <div class="row" style="gap:6px;">
+                <span class="muted">탄 ${round1(m.carb)} · 단 ${round1(m.prot)} · 지 ${round1(m.fat)} · 당 ${round1(m.sugar)}</span>
+                <button class="btn small" data-del="${m.id}" type="button">삭제</button>
+              </div>
             </div>
             ${m.note ? `<div class="muted" style="margin-top:4px;">${m.note}</div>` : ""}
             ${m.thumb ? `<img src="${m.thumb}" alt="썸네일" style="margin-top:8px;width:72px;border-radius:8px;" />` : ""}
           </div>
         `).join("");
+
+        listEl.querySelectorAll("[data-del]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.dataset.del);
+            state.meals = state.meals.filter((m) => Number(m.id) !== id);
+            saveLocal();
+            render();
+          });
+        });
       }
 
       function bindEvents() {
@@ -381,6 +463,7 @@
             saveLocal(); render();
           });
         });
+        document.getElementById("analyzeAiBtn").addEventListener("click", analyzeMealWithGemini);
         document.getElementById("addMealBtn").addEventListener("click", async () => {
           const now = Date.now();
           const file = document.getElementById("photoInput").files[0];
@@ -404,17 +487,21 @@
 
         const modal = document.getElementById("settingsModal");
         const excludeCheck = document.getElementById("excludeThumbsCheck");
+        const apiKeyInput = document.getElementById("apiKeyInput");
         const syncJsonBox = () => {
-          document.getElementById("jsonBox").value = JSON.stringify(
-            buildExportPayload(excludeCheck.checked),
-            null,
-            2
-          );
+          document.getElementById("jsonBox").value = JSON.stringify(buildExportPayload(excludeCheck.checked), null, 2);
         };
         document.getElementById("openSettingsBtn").addEventListener("click", () => {
+          apiKeyInput.value = getApiKey();
           syncJsonBox();
           modal.classList.add("open");
           modal.setAttribute("aria-hidden", "false");
+        });
+        document.getElementById("saveApiKeyBtn").addEventListener("click", () => {
+          try {
+            localStorage.setItem(API_KEY_STORAGE, apiKeyInput.value.trim());
+            document.getElementById("aiStatus").textContent = "API 키가 이 기기 브라우저에 저장되었습니다.";
+          } catch (_) {}
         });
         excludeCheck.addEventListener("change", syncJsonBox);
         document.getElementById("closeSettingsBtn").addEventListener("click", () => {
@@ -443,20 +530,10 @@
               if (m && m.id != null) {
                 const prev = mealMap.get(m.id);
                 const createdAt = Number(m.createdAt ?? (prev && prev.createdAt) ?? m.id) || Date.now();
-                mealMap.set(m.id, {
-                  ...(prev || {}),
-                  ...m,
-                  createdAt,
-                  thumb: m.thumb || (prev && prev.thumb) || ""
-                });
+                mealMap.set(m.id, { ...(prev || {}), ...m, createdAt, thumb: m.thumb || (prev && prev.thumb) || "" });
               }
             });
-            state = {
-              ...defaultState(),
-              ...state,
-              ...incoming,
-              meals: Array.from(mealMap.values())
-            };
+            state = { ...defaultState(), ...state, ...incoming, meals: Array.from(mealMap.values()) };
             const removed = pruneExpiredPhotos();
             saveLocal(removed > 0 ? `만료 사진 ${removed}건 정리` : "");
             render();
