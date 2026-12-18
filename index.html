@@ -170,6 +170,7 @@
       <div class="muted">Gemini API 키는 이 기기 브라우저에만 저장되며 GitHub 코드에는 포함되지 않습니다.</div>
       <input id="apiKeyInput" type="password" placeholder="Gemini API 키 (AI Studio에서 발급)" />
       <button class="btn" id="saveApiKeyBtn" type="button">API 키 저장</button>
+      <div class="muted" id="keySaveStatus"></div>
       <hr style="width:100%;border:0;border-top:1px solid var(--line);margin:4px 0;" />
       <div class="muted">JSON에는 개인 기록이 포함됩니다. GitHub 저장소나 공유 링크에는 올리지 마세요.</div>
       <label class="check-row">
@@ -193,7 +194,7 @@
       const STORAGE_KEY = "diet_tracker_local_v1";
       const API_KEY_STORAGE = "diet_tracker_gemini_key_v1";
       const DB_NAME = "diet_tracker_db";
-      const GEMINI_MODEL = "gemini-2.5-flash";
+      const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
       const THUMB_MAX_SIDE = 240;
       const THUMB_QUALITY = 0.55;
       const PHOTO_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
@@ -311,6 +312,25 @@
         return canvas.toDataURL("image/jpeg", THUMB_QUALITY);
       }
 
+      async function callGeminiWithFallback(apiKey, parts) {
+        let lastStatus = 0;
+        for (const model of GEMINI_MODELS) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (res.ok) return { data: await res.json(), model };
+          lastStatus = res.status;
+          if (res.status !== 404) break;
+        }
+        throw new Error(`HTTP ${lastStatus}`);
+      }
+
       async function analyzeMealWithGemini() {
         const apiKey = getApiKey();
         const note = document.getElementById("mealNote").value.trim();
@@ -339,17 +359,7 @@
         }
 
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
+          const { data, model } = await callGeminiWithFallback(apiKey, parts);
           const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
           const parsed = JSON.parse(rawText);
 
@@ -361,7 +371,7 @@
           if (!note && parsed.summary) {
             document.getElementById("mealNote").value = String(parsed.summary);
           }
-          statusEl.textContent = `AI 추정 완료: ${parsed.summary || "입력칸 반영됨"} (필요시 수정 후 추가)`;
+          statusEl.textContent = `AI 추정 완료 (${model}): ${parsed.summary || "입력칸 반영됨"} (필요시 수정 후 추가)`;
         } catch (err) {
           statusEl.textContent = `AI 분석 실패 (${err.message || "오류"}). 직접 숫자를 입력해 추가할 수 있습니다.`;
         }
@@ -488,11 +498,13 @@
         const modal = document.getElementById("settingsModal");
         const excludeCheck = document.getElementById("excludeThumbsCheck");
         const apiKeyInput = document.getElementById("apiKeyInput");
+        const keySaveStatus = document.getElementById("keySaveStatus");
         const syncJsonBox = () => {
           document.getElementById("jsonBox").value = JSON.stringify(buildExportPayload(excludeCheck.checked), null, 2);
         };
         document.getElementById("openSettingsBtn").addEventListener("click", () => {
           apiKeyInput.value = getApiKey();
+          keySaveStatus.textContent = getApiKey() ? "이 기기에 API 키가 저장되어 있습니다." : "";
           syncJsonBox();
           modal.classList.add("open");
           modal.setAttribute("aria-hidden", "false");
@@ -500,6 +512,7 @@
         document.getElementById("saveApiKeyBtn").addEventListener("click", () => {
           try {
             localStorage.setItem(API_KEY_STORAGE, apiKeyInput.value.trim());
+            keySaveStatus.textContent = "저장 완료 (이 기기 브라우저에만 보관됨)";
             document.getElementById("aiStatus").textContent = "API 키가 이 기기 브라우저에 저장되었습니다.";
           } catch (_) {}
         });
