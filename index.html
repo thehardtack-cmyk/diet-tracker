@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <title>다이어트 트래커 (로컬 전용)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #141b2d;
+      --card-2: #1b243b;
+      --line: #2a3654;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #7c5cff;
+      --ok: #22c55e;
+      --over: #ef4444;
+    }
+    * { box-sizing: border-box; touch-action: manipulation; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .app { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .badge {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: var(--card-2); color: var(--muted); white-space: nowrap;
+    }
+    .btn {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: transparent; font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .macro { background: var(--card-2); border-radius: 12px; padding: 10px; }
+    .bar-wrap {
+      position: relative; height: 8px; border-radius: 999px;
+      background: #0c1222; overflow: hidden; margin: 8px 0 6px;
+    }
+    .bar-fill { height: 100%; background: var(--ok); transition: width .2s ease; }
+    .bar-over {
+      position: absolute; top: 0; right: 0; height: 100%;
+      background: var(--over); opacity: .9;
+    }
+    textarea, input {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 14px;
+    }
+    textarea { min-height: 88px; resize: vertical; }
+    .modal {
+      display: none; pointer-events: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.65); align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal.open { display: flex; pointer-events: auto; }
+    .modal-box {
+      width: 100%; max-width: 480px; background: var(--card);
+      border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 10px;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .over-text { color: #fca5a5; font-weight: 600; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+    .check-row input { width: auto; }
+  </style>
+</head>
+<body>
+  <main class="app" id="appRoot">
+    <!-- 1. 헤더 -->
+    <section class="card row">
+      <div>
+        <strong>다이어트 트래커</strong>
+        <div class="muted" id="saveStatus">로컬 전용 · 사진 90일 자동 삭제</div>
+      </div>
+      <button class="btn" id="openSettingsBtn" type="button">설정</button>
+    </section>
+
+    <!-- 2. 루틴 체크 -->
+    <section class="card">
+      <div class="row">
+        <strong>주간 루틴 체크</strong>
+        <span class="badge" id="doseCount">0회 기록</span>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <span class="muted" id="lastDoseText">최근 기록 없음</span>
+        <button class="btn primary" id="markDoseBtn" type="button">완료 체크</button>
+      </div>
+    </section>
+
+    <!-- 3. 체중 기록 -->
+    <section class="card">
+      <div class="row">
+        <strong>체중 기록</strong>
+        <span class="badge" id="goalBadge">목표 85.0 kg</span>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <input id="weightInput" type="number" step="0.1" placeholder="체중 (kg)" />
+        <button class="btn primary" id="saveWeightBtn" type="button">저장</button>
+      </div>
+      <div class="muted" id="latestWeightText" style="margin-top:8px;">기록된 체중 없음</div>
+    </section>
+
+    <!-- 4. 영양·수분 대시보드 -->
+    <section class="card">
+      <div class="row">
+        <strong>영양 대시보드</strong>
+        <span class="badge" id="calSummary">0 / 1,440 kcal</span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="calBar" style="width:0%"></div></div>
+      <div class="grid-2" id="macroGrid"></div>
+      <div class="row" style="margin-top:12px;">
+        <strong>수분</strong>
+        <span class="badge" id="waterText">0 / 2,500 ml</span>
+      </div>
+      <div class="row" style="margin-top:8px; flex-wrap:wrap;">
+        <button class="btn" data-water="250" type="button">+250ml</button>
+        <button class="btn" data-water="500" type="button">+500ml</button>
+        <button class="btn" data-water="-250" type="button">-250ml</button>
+      </div>
+      <div class="muted" style="margin-top:10px;">23:00 취침 기준: 취침 3시간 전부터 가볍게 마무리</div>
+    </section>
+
+    <!-- 5. 식단 기록 & 타임라인 -->
+    <section class="card">
+      <strong>식단 메모 (칼로리, 탄, 단, 지, 당)</strong>
+      <div class="grid-2">
+        <input id="kcalInput" type="number" placeholder="kcal" />
+        <input id="carbInput" type="number" step="0.1" placeholder="탄수화물 g" />
+        <input id="protInput" type="number" step="0.1" placeholder="단백질 g" />
+        <input id="fatInput" type="number" step="0.1" placeholder="지방 g" />
+      </div>
+      <div style="margin-top:8px;">
+        <input id="sugarInput" type="number" step="0.1" placeholder="당류 g" />
+      </div>
+      <div style="margin-top:8px;">
+        <textarea id="mealNote" placeholder="메뉴 메모 (선택)"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <input id="photoInput" type="file" accept="image/*" />
+        <button class="btn primary" id="addMealBtn" type="button">추가</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">
+        사진은 240px 썸네일로 저장되며 90일(약 3달) 후 자동 삭제되고 수치·메모만 남습니다.
+      </div>
+      <div id="mealList" style="margin-top:12px; display:grid; gap:8px;"></div>
+    </section>
+  </main>
+
+  <!-- 설정 모달: 로컬 JSON 백업/병합만 제공 -->
+  <div class="modal" id="settingsModal" aria-hidden="true">
+    <div class="modal-box">
+      <div class="row">
+        <strong>로컬 백업 · 복원</strong>
+        <button class="btn" id="closeSettingsBtn" type="button">닫기</button>
+      </div>
+      <div class="muted">JSON에는 개인 기록이 포함됩니다. GitHub 저장소나 공유 링크에는 올리지 마세요.</div>
+      <label class="check-row">
+        <input type="checkbox" id="excludeThumbsCheck" />
+        <span>백업 JSON에서 썸네일 제외 (용량 최소화)</span>
+      </label>
+      <div class="row">
+        <button class="btn" id="copyJsonBtn" type="button">JSON 복사</button>
+        <button class="btn" id="downloadJsonBtn" type="button">.json 저장</button>
+      </div>
+      <textarea id="jsonBox" placeholder="백업 JSON을 붙여넣고 병합하세요"></textarea>
+      <div class="row">
+        <button class="btn primary" id="mergeJsonBtn" type="button">병합 가져오기</button>
+        <button class="btn" id="resetLocalBtn" type="button">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "diet_tracker_local_v1";
+      const DB_NAME = "diet_tracker_db";
+      const THUMB_MAX_SIDE = 240;
+      const THUMB_QUALITY = 0.55;
+      const PHOTO_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+      const TARGETS = { kcal: 1440, carb: 84, prot: 119, fat: 40, sugar: 25, water: 2500 };
+
+      const defaultState = () => ({
+        goalWeight: 85.0,
+        weights: [],
+        doses: [],
+        waterMl: 0,
+        meals: [],
+        updatedAt: Date.now()
+      });
+
+      let state = defaultState();
+
+      const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+
+      function pruneExpiredPhotos(now = Date.now()) {
+        let removedCount = 0;
+        state.meals = (state.meals || []).map((m) => {
+          const ts = Number(m.createdAt ?? m.id) || now;
+          const expired = now - ts >= PHOTO_RETENTION_MS;
+          if (expired && m.thumb) removedCount += 1;
+          return {
+            ...m,
+            createdAt: ts,
+            thumb: expired ? "" : (m.thumb || "")
+          };
+        });
+        return removedCount;
+      }
+
+      function buildExportPayload(excludeThumbs) {
+        if (!excludeThumbs) return state;
+        return {
+          ...state,
+          meals: state.meals.map(({ thumb, ...rest }) => rest)
+        };
+      }
+
+      function saveLocal(extraMsg = "") {
+        pruneExpiredPhotos();
+        state.updatedAt = Date.now();
+        const serialized = JSON.stringify(state);
+        try { localStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+        saveIDB(serialized);
+        const el = document.getElementById("saveStatus");
+        if (el) {
+          const timeStr = new Date(state.updatedAt).toLocaleTimeString("ko-KR");
+          el.textContent = extraMsg ? `로컬 저장됨 · ${timeStr} (${extraMsg})` : `로컬 저장됨 · ${timeStr}`;
+        }
+      }
+
+      function saveIDB(serialized) {
+        if (!("indexedDB" in window)) return;
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("kv");
+          req.onsuccess = () => {
+            const tx = req.result.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(serialized, STORAGE_KEY);
+          };
+        } catch (_) {}
+      }
+
+      function finishLoad(removedCount) {
+        if (removedCount > 0) saveLocal(`만료 사진 ${removedCount}건 정리`);
+        render();
+      }
+
+      function loadLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            state = { ...defaultState(), ...JSON.parse(raw) };
+            finishLoad(pruneExpiredPhotos());
+            return;
+          }
+        } catch (_) {}
+        if (!("indexedDB" in window)) { render(); return; }
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("kv");
+          req.onsuccess = () => {
+            const tx = req.result.transaction("kv", "readonly");
+            const getReq = tx.objectStore("kv").get(STORAGE_KEY);
+            getReq.onsuccess = () => {
+              if (getReq.result) {
+                state = { ...defaultState(), ...JSON.parse(getReq.result) };
+                finishLoad(pruneExpiredPhotos());
+              } else {
+                render();
+              }
+            };
+          };
+          req.onerror = render;
+        } catch (_) { render(); }
+      }
+
+      async function makeThumb(file) {
+        if (!file) return "";
+        const bmp = await createImageBitmap(file);
+        const scale = Math.min(1, THUMB_MAX_SIDE / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", THUMB_QUALITY);
+      }
+
+      function renderMacros(totals) {
+        const items = [
+          { key: "carb", label: "탄수화물", unit: "목표", color: "#38bdf8" },
+          { key: "prot", label: "단백질", unit: "목표", color: "#f87171" },
+          { key: "fat", label: "지방 상한", unit: "상한", color: "#fbbf24" },
+          { key: "sugar", label: "당류 상한", unit: "상한", color: "#c084fc" }
+        ];
+        const grid = document.getElementById("macroGrid");
+        grid.innerHTML = items.map((it) => {
+          const cur = round1(totals[it.key]);
+          const target = TARGETS[it.key];
+          const pct = Math.min(100, Math.round((cur / target) * 100));
+          const over = Math.max(0, round1(cur - target));
+          const overPct = over > 0 ? Math.min(40, Math.round((over / target) * 100)) : 0;
+          const status = over > 0
+            ? `<span class="over-text">${over}g 초과</span>`
+            : `${round1(target - cur)}g 남음`;
+          return `
+            <div class="macro">
+              <div class="row"><strong>${it.label}</strong><span class="muted">${pct}% · ${target}g</span></div>
+              <div style="font-size:20px;font-weight:700;margin-top:4px;">${cur}g</div>
+              <div class="bar-wrap">
+                <div class="bar-fill" style="width:${pct}%;background:${it.color};"></div>
+                ${overPct > 0 ? `<div class="bar-over" style="width:${overPct}%;"></div>` : ""}
+              </div>
+              <div class="row muted"><span>${status}</span><span>${it.unit} ${target}g</span></div>
+            </div>`;
+        }).join("");
+      }
+
+      function render() {
+        const totals = state.meals.reduce((acc, m) => ({
+          kcal: acc.kcal + (Number(m.kcal) || 0),
+          carb: acc.carb + (Number(m.carb) || 0),
+          prot: acc.prot + (Number(m.prot) || 0),
+          fat: acc.fat + (Number(m.fat) || 0),
+          sugar: acc.sugar + (Number(m.sugar) || 0)
+        }), { kcal: 0, carb: 0, prot: 0, fat: 0, sugar: 0 });
+
+        document.getElementById("doseCount").textContent = `${state.doses.length}회 기록`;
+        document.getElementById("lastDoseText").textContent = state.doses.length
+          ? `최근: ${new Date(state.doses[state.doses.length - 1]).toLocaleString("ko-KR")}`
+          : "최근 기록 없음";
+
+        const latestW = state.weights[state.weights.length - 1];
+        document.getElementById("latestWeightText").textContent = latestW
+          ? `최근 체중: ${latestW.kg} kg`
+          : "기록된 체중 없음";
+
+        const calPct = Math.min(100, Math.round((totals.kcal / TARGETS.kcal) * 100));
+        document.getElementById("calSummary").textContent = `${Math.round(totals.kcal)} / ${TARGETS.kcal} kcal`;
+        document.getElementById("calBar").style.width = `${calPct}%`;
+        renderMacros(totals);
+
+        document.getElementById("waterText").textContent = `${state.waterMl} / ${TARGETS.water} ml`;
+
+        document.getElementById("mealList").innerHTML = state.meals.map((m) => `
+          <div class="macro">
+            <div class="row">
+              <strong>${m.kcal} kcal</strong>
+              <span class="muted">탄 ${round1(m.carb)} · 단 ${round1(m.prot)} · 지 ${round1(m.fat)} · 당 ${round1(m.sugar)}</span>
+            </div>
+            ${m.note ? `<div class="muted" style="margin-top:4px;">${m.note}</div>` : ""}
+            ${m.thumb ? `<img src="${m.thumb}" alt="썸네일" style="margin-top:8px;width:72px;border-radius:8px;" />` : ""}
+          </div>
+        `).join("");
+      }
+
+      function bindEvents() {
+        document.getElementById("markDoseBtn").addEventListener("click", () => {
+          state.doses.push(Date.now());
+          saveLocal(); render();
+        });
+        document.getElementById("saveWeightBtn").addEventListener("click", () => {
+          const kg = parseFloat(document.getElementById("weightInput").value);
+          if (!Number.isFinite(kg) || kg <= 0) return;
+          state.weights.push({ kg: round1(kg), at: Date.now() });
+          document.getElementById("weightInput").value = "";
+          saveLocal(); render();
+        });
+        document.querySelectorAll("[data-water]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const delta = Number(btn.dataset.water) || 0;
+            state.waterMl = Math.max(0, state.waterMl + delta);
+            saveLocal(); render();
+          });
+        });
+        document.getElementById("addMealBtn").addEventListener("click", async () => {
+          const now = Date.now();
+          const file = document.getElementById("photoInput").files[0];
+          const thumb = file ? await makeThumb(file).catch(() => "") : "";
+          state.meals.unshift({
+            id: now,
+            createdAt: now,
+            kcal: Number(document.getElementById("kcalInput").value) || 0,
+            carb: Number(document.getElementById("carbInput").value) || 0,
+            prot: Number(document.getElementById("protInput").value) || 0,
+            fat: Number(document.getElementById("fatInput").value) || 0,
+            sugar: Number(document.getElementById("sugarInput").value) || 0,
+            note: document.getElementById("mealNote").value.trim(),
+            thumb
+          });
+          ["kcalInput","carbInput","protInput","fatInput","sugarInput","mealNote","photoInput"].forEach((id) => {
+            document.getElementById(id).value = "";
+          });
+          saveLocal(); render();
+        });
+
+        const modal = document.getElementById("settingsModal");
+        const excludeCheck = document.getElementById("excludeThumbsCheck");
+        const syncJsonBox = () => {
+          document.getElementById("jsonBox").value = JSON.stringify(
+            buildExportPayload(excludeCheck.checked),
+            null,
+            2
+          );
+        };
+        document.getElementById("openSettingsBtn").addEventListener("click", () => {
+          syncJsonBox();
+          modal.classList.add("open");
+          modal.setAttribute("aria-hidden", "false");
+        });
+        excludeCheck.addEventListener("change", syncJsonBox);
+        document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+          modal.classList.remove("open");
+          modal.setAttribute("aria-hidden", "true");
+        });
+        document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(JSON.stringify(buildExportPayload(excludeCheck.checked))); } catch (_) {}
+        });
+        document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+          const payload = JSON.stringify(buildExportPayload(excludeCheck.checked), null, 2);
+          const blob = new Blob([payload], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = excludeCheck.checked ? "diet-backup-no-photo.json" : "diet-backup.json";
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+        document.getElementById("mergeJsonBtn").addEventListener("click", () => {
+          const backup = JSON.stringify(state);
+          try {
+            const incoming = JSON.parse(document.getElementById("jsonBox").value);
+            const mealMap = new Map(state.meals.map((m) => [m.id, m]));
+            (incoming.meals || []).forEach((m) => {
+              if (m && m.id != null) {
+                const prev = mealMap.get(m.id);
+                const createdAt = Number(m.createdAt ?? (prev && prev.createdAt) ?? m.id) || Date.now();
+                mealMap.set(m.id, {
+                  ...(prev || {}),
+                  ...m,
+                  createdAt,
+                  thumb: m.thumb || (prev && prev.thumb) || ""
+                });
+              }
+            });
+            state = {
+              ...defaultState(),
+              ...state,
+              ...incoming,
+              meals: Array.from(mealMap.values())
+            };
+            const removed = pruneExpiredPhotos();
+            saveLocal(removed > 0 ? `만료 사진 ${removed}건 정리` : "");
+            render();
+          } catch (_) {
+            state = JSON.parse(backup);
+            render();
+          }
+        });
+        document.getElementById("resetLocalBtn").addEventListener("click", () => {
+          state = defaultState();
+          saveLocal(); render();
+        });
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) saveLocal();
+        });
+      }
+
+      bindEvents();
+      loadLocal();
+    })();
+  </script>
+</body>
+</html>
