@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d0b1a" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="로컬 저장 기반 마운자로 다이어트·투약·수분·영양 트래커" />
   <title>마운자로 5.0mg 다이어트 트래커</title>
   <style>
     :root {
@@ -16,7 +18,6 @@
       --accent: #7c3aed;
       --accent-2: #6d28d9;
       --ok: #22c55e;
-      --warn: #f59e0b;
       --over: #ef4444;
     }
     * { box-sizing: border-box; touch-action: manipulation; }
@@ -47,12 +48,12 @@
     }
     .pill.active { color: #ddd6fe; border-color: #8b5cf6; background: rgba(124,58,237,.22); }
     .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.14); }
+    .pill.water { color: #bae6fd; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.14); }
     .btn {
       background: var(--card-2); color: var(--text); border: 1px solid var(--line);
       border-radius: 12px; padding: 9px 12px; font-size: 13px; cursor: pointer; font-weight: 600;
     }
     .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
-    .btn.ghost { background: transparent; }
     .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
     .btn.toggle.on { background: rgba(16,185,129,.18); border-color: #10b981; color: #a7f3d0; }
     .date-bar { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; }
@@ -79,6 +80,25 @@
     }
     .bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease; }
     .bar-over { position: absolute; top: 0; right: 0; height: 100%; background: var(--over); }
+    .water-stage {
+      background: linear-gradient(180deg, rgba(56,189,248,.12), rgba(14,165,233,.04));
+      border: 1px solid rgba(56,189,248,.32);
+      border-radius: 16px; padding: 12px;
+      display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: center;
+      transition: transform .22s ease, border-color .22s ease;
+    }
+    .water-stage.pop { transform: scale(1.02); border-color: #7dd3fc; }
+    .water-svg { width: 88px; height: 96px; display: block; }
+    .cup-dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; }
+    .cup-dot {
+      height: 18px; border-radius: 6px; border: 1px solid rgba(125,211,252,.35);
+      background: #10182b; display: grid; place-items: center; font-size: 10px; color: #7dd3fc;
+      transition: transform .2s ease, background .2s ease;
+    }
+    .cup-dot.filled {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #061326; font-weight: 800; border-color: #bae6fd; transform: translateY(-1px);
+    }
     input, textarea, select {
       width: 100%; background: var(--card-2); color: var(--text);
       border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px;
@@ -86,7 +106,15 @@
     textarea { min-height: 92px; resize: vertical; }
     .notice {
       background: rgba(124,58,237,.14); border: 1px solid rgba(139,92,246,.35);
-      border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #ddd6fe; line-height: 1.45;
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #ddd6fe; line-height: 1.5;
+    }
+    .review-box {
+      background: var(--card-2); border: 1px solid var(--line); border-radius: 14px;
+      padding: 12px; display: grid; gap: 8px; font-size: 13px; line-height: 1.55;
+    }
+    .rec-box {
+      background: rgba(34,197,94,.09); border: 1px solid rgba(34,197,94,.32);
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #dcfce7; line-height: 1.55;
     }
     .muted { color: var(--muted); font-size: 12px; }
     .over-text { color: #fca5a5; font-weight: 700; }
@@ -108,7 +136,6 @@
 </head>
 <body>
   <main class="app">
-    <!-- 상단 바 -->
     <section class="card row">
       <div class="row" style="gap:10px;">
         <div class="avatar">MJ</div>
@@ -123,7 +150,6 @@
       </div>
     </section>
 
-    <!-- 날짜 네비게이션 -->
     <section class="card date-bar">
       <button class="btn small" id="prevDayBtn" type="button">&lt;</button>
       <div class="date-center">
@@ -133,7 +159,6 @@
       <button class="btn small" id="nextDayBtn" type="button">&gt;</button>
     </section>
 
-    <!-- 투약 관리 & 부위 순환 -->
     <section class="card" style="display:grid;gap:10px;">
       <div class="row">
         <strong>💉 투약 관리 &amp; 부위 순환</strong>
@@ -145,7 +170,7 @@
           <div style="font-size:20px;font-weight:800;margin-top:4px;" id="penRemainingText">12 / 12펜</div>
         </div>
         <div class="stat-box">
-          <div class="muted">다음 예정일 (매주 금)</div>
+          <div class="muted">다음 예정일 (+7일)</div>
           <div class="row" style="margin-top:4px;">
             <strong id="nextDoseText">미설정</strong>
             <span class="pill" id="doseBadge">대기</span>
@@ -160,7 +185,6 @@
       <div class="muted">보관: 냉장 2~8°C · 상온 30°C 이하 최대 21일 · 동결 금지</div>
     </section>
 
-    <!-- 체중 기록 & 목표 추이 -->
     <section class="card" style="display:grid;gap:10px;">
       <div class="row">
         <strong>⚖️ 체중 기록 &amp; 목표 추이</strong>
@@ -182,7 +206,6 @@
       <svg class="chart" id="weightChart" viewBox="0 0 460 140" aria-label="체중 추이 차트"></svg>
     </section>
 
-    <!-- 다이어트 · 영양 대시보드 -->
     <section class="card" style="display:grid;gap:10px;">
       <div class="row">
         <strong>🥗 다이어트 · 영양 대시보드</strong>
@@ -191,7 +214,7 @@
       <div class="row">
         <div>
           <div class="muted">일일 총 칼로리</div>
-          <div class="muted" id="calDetailText" style="margin-top:2px;">0 / 1,440 kcal · D+0</div>
+          <div class="muted" id="calDetailText" style="margin-top:2px;">0 / 1,440 kcal</div>
         </div>
         <strong style="font-size:18px;color:#c4b5fd;" id="calRemainText">1,440 kcal 남음</strong>
       </div>
@@ -200,7 +223,40 @@
 
       <div class="row" style="margin-top:4px;">
         <strong>💧 일일 수분 섭취</strong>
-        <span class="pill active" id="waterText">0 / 2,500 ml</span>
+        <span class="pill water" id="waterText">0 / 2,500 ml</span>
+      </div>
+      <div class="water-stage" id="waterStage">
+        <svg class="water-svg" viewBox="0 0 88 96" aria-label="물방울 캐릭터">
+          <defs>
+            <clipPath id="dropClip">
+              <path d="M44 8 C44 8 14 44 14 64 C14 80.5 27.4 90 44 90 C60.6 90 74 80.5 74 64 C74 44 44 8 44 8 Z" />
+            </clipPath>
+          </defs>
+          <path d="M44 8 C44 8 14 44 14 64 C14 80.5 27.4 90 44 90 C60.6 90 74 80.5 74 64 C74 44 44 8 44 8 Z"
+                fill="#0f1b33" stroke="#7dd3fc" stroke-width="2.5" />
+          <g clip-path="url(#dropClip)">
+            <rect id="waterFillRect" x="0" y="92" width="88" height="0" fill="#38bdf8" />
+            <path id="waterWavePath" d="M0 92 Q22 86 44 92 T88 92 L88 98 L0 98 Z" fill="#7dd3fc" opacity="0.7" />
+          </g>
+          <g id="waterFace">
+            <circle cx="35" cy="61" r="3.2" fill="#0b1324" />
+            <circle cx="53" cy="61" r="3.2" fill="#0b1324" />
+            <path d="M39 70 Q44 74 49 70" fill="none" stroke="#0b1324" stroke-width="2.5" stroke-linecap="round" />
+          </g>
+          <g id="waterSparkles" opacity="0">
+            <circle cx="20" cy="24" r="2.5" fill="#fef08a" />
+            <circle cx="70" cy="28" r="2" fill="#bae6fd" />
+            <circle cx="66" cy="14" r="2.5" fill="#fef08a" />
+          </g>
+        </svg>
+        <div>
+          <div class="row">
+            <strong id="waterMoodTitle" style="font-size:14px;color:#bae6fd;">💧 물방울이 목말라요!</strong>
+            <span class="pill water" id="waterPctBadge">0%</span>
+          </div>
+          <div class="muted" id="waterMoodSub" style="margin-top:3px;">250ml씩 10잔이면 오늘 목표 달성</div>
+          <div class="cup-dots" id="waterCupDots"></div>
+        </div>
       </div>
       <div class="row-wrap">
         <button class="btn small" data-water="250" type="button">+250ml</button>
@@ -216,7 +272,6 @@
       </div>
     </section>
 
-    <!-- 식단 기록 & AI 영양 분석 -->
     <section class="card" style="display:grid;gap:10px;">
       <div class="row">
         <strong>✨ 식단 기록 &amp; AI 영양 분석</strong>
@@ -230,11 +285,11 @@
         <button class="btn small" type="button" data-preset="egg">달걀 2개</button>
       </div>
       <div id="manualBox" class="grid-2" style="display:none;">
-        <input id="kcalInput" type="number" placeholder="kcal" />
-        <input id="carbInput" type="number" step="0.1" placeholder="탄수화물 g" />
-        <input id="protInput" type="number" step="0.1" placeholder="단백질 g" />
-        <input id="fatInput" type="number" step="0.1" placeholder="지방 g" />
-        <input id="sugarInput" type="number" step="0.1" placeholder="당류 g" style="grid-column:span 2;" />
+        <input id="kcalInput" type="number" min="0" placeholder="kcal" />
+        <input id="carbInput" type="number" min="0" step="0.1" placeholder="탄수화물 g" />
+        <input id="protInput" type="number" min="0" step="0.1" placeholder="단백질 g" />
+        <input id="fatInput" type="number" min="0" step="0.1" placeholder="지방 g" />
+        <input id="sugarInput" type="number" min="0" step="0.1" placeholder="당류 g" style="grid-column:span 2;" />
       </div>
       <textarea id="mealNote" placeholder="예: 닭가슴살 100g, 반숙란 2알, 프로핏 1팩 (-밥공기)"></textarea>
       <div class="row-wrap">
@@ -243,15 +298,15 @@
         <label class="btn small" for="albumInput">🖼️ 앨범(최대5)</label>
         <input id="albumInput" type="file" accept="image/*" multiple style="display:none;" />
         <button class="btn primary small" style="margin-left:auto;" id="analyzeAiBtn" type="button">✨ AI 영양 분석</button>
+        <button class="btn small" id="reanalyzeHdBtn" type="button">사진 1280px 재분석</button>
       </div>
       <div class="photo-strip" id="draftPhotos"></div>
       <div class="row">
-        <span class="muted" id="aiStatus">텍스트 또는 사진(최대 5장)으로 AI 분석 후 기록을 추가하세요.</span>
+        <span class="muted" id="aiStatus">512px 로컬 판별로 성분표(1280px)/일반식단(640px) 자동 분기</span>
         <button class="btn primary small" id="addMealBtn" type="button">기록 추가</button>
       </div>
     </section>
 
-    <!-- 오늘의 식단 타임라인 -->
     <section class="card" style="display:grid;gap:10px;">
       <div class="row">
         <strong>🕒 오늘의 식단 타임라인</strong>
@@ -259,9 +314,40 @@
       </div>
       <div id="mealList" style="display:grid;gap:8px;"></div>
     </section>
+
+    <section class="card" style="display:grid;gap:10px;">
+      <div class="row">
+        <strong>🩺 식단 평가 &amp; 전문가 코멘트</strong>
+        <span class="pill active" id="dietGradePill">🍽️ 대기</span>
+      </div>
+      <div class="review-box">
+        <div id="foodEmojiLine" style="font-size:15px;font-weight:700;">🍽️ 아직 기록된 음식·음료가 없습니다.</div>
+        <div id="expertOpinionBox" class="muted" style="color:var(--text);">
+          1) 기록을 추가하면 단백질·지방·당류 밸런스를 평가합니다.<br />
+          2) 위 배출과 근손실 방지를 기준으로 좋은 점과 아쉬운 점을 짚어드립니다.<br />
+          3) 하루 누적 기록 기준으로 다음 끼니 조절 방향을 안내합니다.
+        </div>
+      </div>
+      <div class="rec-box" id="nextRecommendationBox">
+        💡 <strong>잔여 영양소·추천 가이드:</strong> 목표 칼로리·단백질을 채울 수 있는 저당 고단백 식품을 먼저 배치해 보세요.
+      </div>
+    </section>
+
+    <section class="card" style="display:grid;gap:10px;">
+      <div class="row">
+        <strong>🏋️ 운동실시 체크 · 스쿼트 50회</strong>
+        <span class="pill" id="squatCountBadge">누적 0세트 (0회)</span>
+      </div>
+      <div class="row">
+        <div>
+          <strong id="squatStatusText">오늘 스쿼트 50회 미완료</strong>
+          <div class="muted" id="squatSubText" style="margin-top:2px;">1세트 = 스쿼트 50회 · 하체 근손실 방지</div>
+        </div>
+        <button class="btn primary" id="toggleSquatBtn" type="button">✓ 스쿼트 50회 완료</button>
+      </div>
+    </section>
   </main>
 
-  <!-- 설정 모달 -->
   <div class="modal" id="settingsModal" aria-hidden="true">
     <div class="modal-box">
       <div class="row">
@@ -279,6 +365,7 @@
           <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
         </select>
         <button class="btn primary small" id="saveApiKeyBtn" type="button">저장</button>
+        <button class="btn small" id="clearApiKeyBtn" type="button">키 삭제</button>
       </div>
       <div class="muted" id="keySaveStatus"></div>
       <div class="row">
@@ -313,8 +400,10 @@
       const MODEL_PREF_STORAGE = "diet_tracker_model_pref_v1";
       const MODEL_CACHE_KEY = "diet_tracker_working_model_v1";
       const DB_NAME = "mounjaro_diet_tracker_db";
-      const TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"];
-      const VISION_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
+      const MODEL_CANDIDATES = {
+        text: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
+        vision: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]
+      };
       const THUMB_MAX_SIDE = 240;
       const THUMB_QUALITY = 0.55;
       const PHOTO_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
@@ -342,12 +431,18 @@
         return `${y}-${m}-${day}`;
       };
 
+      const addDaysKey = (key, days) => {
+        const [y, m, d] = key.split("-").map(Number);
+        return toDateKey(new Date(y, m - 1, d + days));
+      };
+
       const defaultState = () => ({
         goalWeight: 85.0,
         weightLinked: true,
         pens: { total: 12, used: 0, nextSite: 1, logs: {} },
         weights: [],
         days: {},
+        workouts: {},
         updatedAt: Date.now()
       });
 
@@ -355,7 +450,12 @@
       let activeDate = toDateKey();
       let draftPhotos = [];
 
-      const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+      const clampNonNeg = (v, max = 99999) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0) return 0;
+        return Math.min(max, n);
+      };
+      const round1 = (n) => Math.round(clampNonNeg(n) * 10) / 10;
       const getApiKey = () => { try { return (localStorage.getItem(API_KEY_STORAGE) || "").trim(); } catch (_) { return ""; } };
       const getModelPref = () => { try { return localStorage.getItem(MODEL_PREF_STORAGE) || "auto"; } catch (_) { return "auto"; } };
 
@@ -391,7 +491,12 @@
         const removed = pruneExpiredPhotos();
         state.updatedAt = Date.now();
         const serialized = JSON.stringify(state);
-        try { localStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+        let storageWarn = "";
+        try {
+          localStorage.setItem(STORAGE_KEY, serialized);
+        } catch (_) {
+          storageWarn = " · localStorage 용량 주의(백업 권장)";
+        }
         if ("indexedDB" in window) {
           try {
             const req = indexedDB.open(DB_NAME, 1);
@@ -404,13 +509,25 @@
         }
         const t = new Date(state.updatedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         const suffix = extra || (removed ? `만료 사진 ${removed}장 정리` : "로컬 저장");
-        document.getElementById("saveStatus").textContent = `${suffix} · ${t}`;
+        document.getElementById("saveStatus").textContent = `${suffix} · ${t}${storageWarn}`;
+      }
+
+      function normalizeWeights(weights) {
+        return (Array.isArray(weights) ? weights : [])
+          .filter((w) => w && Number.isFinite(Number(w.kg)) && Number(w.kg) > 0)
+          .map((w) => ({ date: w.date || toDateKey(new Date(w.at || Date.now())), kg: round1(w.kg), at: Number(w.at) || Date.now() }))
+          .sort((a, b) => (a.date === b.date ? a.at - b.at : a.date.localeCompare(b.date)));
       }
 
       function loadLocal() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) { state = { ...defaultState(), ...JSON.parse(raw) }; render(); return; }
+          if (raw) {
+            state = { ...defaultState(), ...JSON.parse(raw) };
+            state.weights = normalizeWeights(state.weights);
+            render();
+            return;
+          }
         } catch (_) {}
         if (!("indexedDB" in window)) { render(); return; }
         try {
@@ -420,7 +537,10 @@
             const tx = req.result.transaction("kv", "readonly");
             const g = tx.objectStore("kv").get(STORAGE_KEY);
             g.onsuccess = () => {
-              if (g.result) state = { ...defaultState(), ...JSON.parse(g.result) };
+              if (g.result) {
+                state = { ...defaultState(), ...JSON.parse(g.result) };
+                state.weights = normalizeWeights(state.weights);
+              }
               render();
             };
           };
@@ -428,8 +548,7 @@
         } catch (_) { render(); }
       }
 
-      async function resizeImage(file, maxSide, quality) {
-        const bmp = await createImageBitmap(file);
+      async function resizeCanvasFromBitmap(bmp, maxSide, quality) {
         const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(bmp.width * scale));
@@ -438,17 +557,82 @@
         return canvas.toDataURL("image/jpeg", quality);
       }
 
+      async function detectLabelSpec(file, note = "") {
+        const keywordHit = /성분표|영양정보|라벨/i.test(note);
+        const bmp = await createImageBitmap(file);
+        const aspectRatio = Math.max(bmp.width, bmp.height) / Math.max(1, Math.min(bmp.width, bmp.height));
+
+        const probeScale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+        const pw = Math.max(1, Math.round(bmp.width * probeScale));
+        const ph = Math.max(1, Math.round(bmp.height * probeScale));
+        const probe = document.createElement("canvas");
+        probe.width = pw;
+        probe.height = ph;
+        const pctx = probe.getContext("2d");
+        pctx.drawImage(bmp, 0, 0, pw, ph);
+
+        const { data } = pctx.getImageData(0, 0, pw, ph);
+        const lum = new Float32Array(pw * ph);
+        for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+          lum[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+
+        let edges = 0;
+        let samples = 0;
+        for (let y = 1; y < ph - 1; y += 2) {
+          const row = y * pw;
+          for (let x = 1; x < pw - 1; x += 2) {
+            const gx = Math.abs(lum[row + x + 1] - lum[row + x - 1]);
+            const gy = Math.abs(lum[row + pw + x] - lum[row - pw + x]);
+            if (gx + gy > 65) edges += 1;
+            samples += 1;
+          }
+        }
+        const edgeDensity = samples ? edges / samples : 0;
+        const isLabel = keywordHit || (aspectRatio >= 1.45 && edgeDensity >= 0.22) || edgeDensity >= 0.34;
+        bmp.close?.();
+
+        return isLabel
+          ? { maxSide: 1280, quality: 0.78, label: "성분표(1280px)", isLabel: true }
+          : { maxSide: 640, quality: 0.65, label: "일반식단(640px)", isLabel: false };
+      }
+
+      async function buildAiBase64FromFile(file, spec) {
+        const bmp = await createImageBitmap(file);
+        const dataUrl = await resizeCanvasFromBitmap(bmp, spec.maxSide, spec.quality);
+        bmp.close?.();
+        return dataUrl.split(",")[1];
+      }
+
       async function addFilesToDraft(fileList) {
+        const note = document.getElementById("mealNote").value.trim();
         const files = Array.from(fileList || []);
+        let skipped = 0;
         for (const file of files) {
           if (draftPhotos.length >= 5) break;
-          const [thumb, aiDataUrl] = await Promise.all([
-            resizeImage(file, THUMB_MAX_SIDE, THUMB_QUALITY),
-            resizeImage(file, 768, 0.7)
-          ]);
-          draftPhotos.push({ thumb, aiBase64: aiDataUrl.split(",")[1] });
+          try {
+            const spec = await detectLabelSpec(file, note);
+            const [thumb, aiBase64] = await Promise.all([
+              (async () => {
+                const bmp = await createImageBitmap(file);
+                const url = await resizeCanvasFromBitmap(bmp, THUMB_MAX_SIDE, THUMB_QUALITY);
+                bmp.close?.();
+                return url;
+              })(),
+              buildAiBase64FromFile(file, spec)
+            ]);
+            draftPhotos.push({ file, thumb, aiBase64, modeLabel: spec.label, isLabel: spec.isLabel });
+          } catch (_) {
+            skipped += 1;
+          }
         }
         renderDraftPhotos();
+        if (draftPhotos.length) {
+          const warn = skipped ? ` (${skipped}장 형식 미지원 건너뜀)` : "";
+          document.getElementById("aiStatus").textContent = `로컬 판별 완료: ${draftPhotos.map((p) => p.modeLabel).join(", ")}${warn}`;
+        } else if (skipped) {
+          document.getElementById("aiStatus").textContent = "선택한 이미지 형식을 브라우저에서 읽을 수 없습니다.";
+        }
       }
 
       function renderDraftPhotos() {
@@ -457,6 +641,7 @@
           <div style="position:relative;">
             <img class="photo-thumb" src="${p.thumb}" alt="첨부 ${idx + 1}" />
             <button class="btn small" data-rm-photo="${idx}" type="button" style="position:absolute;top:-6px;right:-6px;padding:2px 6px;">×</button>
+            <div class="muted" style="text-align:center;font-size:10px;">${p.isLabel ? "1280p" : "640p"}</div>
           </div>
         `).join("");
         strip.querySelectorAll("[data-rm-photo]").forEach((btn) => {
@@ -465,6 +650,12 @@
             renderDraftPhotos();
           });
         });
+      }
+
+      function parseAiJson(rawText) {
+        const cleaned = String(rawText || "").replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const match = cleaned.match(/\{[\s\S]*\}/);
+        return JSON.parse(match ? match[0] : cleaned);
       }
 
       async function fetchWithTimeout(url, options, timeoutMs) {
@@ -478,7 +669,7 @@
         const pref = getModelPref();
         let cached = "";
         try { cached = (localStorage.getItem(MODEL_CACHE_KEY) || "").trim(); } catch (_) {}
-        const base = hasPhoto ? VISION_MODELS : TEXT_MODELS;
+        const base = hasPhoto ? MODEL_CANDIDATES.vision : MODEL_CANDIDATES.text;
         const candidates = pref === "auto"
           ? Array.from(new Set([cached, ...base].filter(Boolean)))
           : Array.from(new Set([pref, ...base]));
@@ -509,7 +700,7 @@
         throw new Error(lastErr);
       }
 
-      async function analyzeMeal() {
+      async function analyzeMeal(forceHd = false) {
         const apiKey = getApiKey();
         const note = document.getElementById("mealNote").value.trim();
         const status = document.getElementById("aiStatus");
@@ -517,27 +708,37 @@
         if (!note && !draftPhotos.length) { status.textContent = "식단 메모를 적거나 사진을 첨부해 주세요."; return; }
 
         const t0 = performance.now();
-        status.textContent = "AI 영양 분석 중...";
+        const photoParts = [];
+        for (const p of draftPhotos) {
+          if (forceHd && p.file) {
+            p.aiBase64 = await buildAiBase64FromFile(p.file, { maxSide: 1280, quality: 0.78 });
+            p.isLabel = true;
+            p.modeLabel = "성분표(1280px)";
+          }
+          photoParts.push({ inlineData: { mimeType: "image/jpeg", data: p.aiBase64 } });
+        }
+        if (forceHd) renderDraftPhotos();
+
+        status.textContent = forceHd ? "첨부 사진 1280px 승격 후 재분석 중..." : "AI 영양 분석 중...";
         const parts = [{
           text:
             "한국인 식단 기준으로 아래 메모나 사진을 분석해 JSON만 반환하세요. " +
             "스키마: {\"kcal\":숫자,\"carb\":숫자,\"prot\":숫자,\"fat\":숫자,\"sugar\":숫자,\"summary\":\"한줄요약\"}. " +
             `메모: ${note || "(없음)"}`
-        }];
-        draftPhotos.forEach((p) => parts.push({ inlineData: { mimeType: "image/jpeg", data: p.aiBase64 } }));
+        }, ...photoParts];
 
         try {
-          const { data, model } = await callGemini(apiKey, parts, draftPhotos.length > 0);
-          const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}").replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-          const parsed = JSON.parse(raw);
+          const { data, model } = await callGemini(apiKey, parts, photoParts.length > 0);
+          const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          const parsed = parseAiJson(raw);
           document.getElementById("manualBox").style.display = "grid";
-          document.getElementById("kcalInput").value = Math.round(Number(parsed.kcal) || 0);
-          document.getElementById("carbInput").value = round1(parsed.carb);
-          document.getElementById("protInput").value = round1(parsed.prot);
-          document.getElementById("fatInput").value = round1(parsed.fat);
-          document.getElementById("sugarInput").value = round1(parsed.sugar);
-          if (!note && parsed.summary) document.getElementById("mealNote").value = parsed.summary;
-          status.textContent = `완료 (${model}, ${((performance.now() - t0) / 1000).toFixed(1)}s): ${parsed.summary || "반영됨"}`;
+          document.getElementById("kcalInput").value = Math.round(clampNonNeg(parsed.kcal, 5000));
+          document.getElementById("carbInput").value = round1(clampNonNeg(parsed.carb, 500));
+          document.getElementById("protInput").value = round1(clampNonNeg(parsed.prot, 400));
+          document.getElementById("fatInput").value = round1(clampNonNeg(parsed.fat, 300));
+          document.getElementById("sugarInput").value = round1(clampNonNeg(parsed.sugar, 300));
+          if (!note && parsed.summary) document.getElementById("mealNote").value = String(parsed.summary);
+          status.textContent = `${forceHd ? "1280px 재분석 " : ""}완료 (${model}, ${((performance.now() - t0) / 1000).toFixed(1)}s): ${parsed.summary || "반영됨"}`;
         } catch (err) {
           status.textContent = `분석 실패: ${err.message}. 직접 입력으로 추가할 수 있습니다.`;
         }
@@ -548,6 +749,133 @@
         if (!state.weightLinked || !latestW) return BASE_TARGETS;
         const delta = Math.max(-10, Math.min(10, (latestW - state.goalWeight) * 15));
         return { ...BASE_TARGETS, kcal: Math.round(BASE_TARGETS.kcal + delta) };
+      }
+
+      function renderWaterGraphic(waterMl, targetMl, animatePop = false) {
+        const pct = Math.max(0, Math.min(100, Math.round((waterMl / targetMl) * 100)));
+        const fillH = Math.round(Math.max(0, Math.min(1, waterMl / targetMl)) * 84);
+        const topY = 92 - fillH;
+
+        const rect = document.getElementById("waterFillRect");
+        const wave = document.getElementById("waterWavePath");
+        const face = document.getElementById("waterFace");
+        const sparkles = document.getElementById("waterSparkles");
+
+        rect.setAttribute("y", String(topY));
+        rect.setAttribute("height", String(fillH + 8));
+        wave.setAttribute("d", `M0 ${topY} Q22 ${topY - 5} 44 ${topY} T88 ${topY} L88 98 L0 98 Z`);
+
+        if (pct >= 100) {
+          sparkles.setAttribute("opacity", "1");
+          face.innerHTML = `
+            <path d="M31 61 Q35 57 39 61" fill="none" stroke="#0b1324" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M49 61 Q53 57 57 61" fill="none" stroke="#0b1324" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M37 69 Q44 77 51 69 Z" fill="#0b1324" />
+          `;
+        } else if (pct >= 50) {
+          sparkles.setAttribute("opacity", "0.35");
+          face.innerHTML = `
+            <circle cx="35" cy="61" r="3.2" fill="#0b1324" />
+            <circle cx="53" cy="61" r="3.2" fill="#0b1324" />
+            <path d="M38 69 Q44 75 50 69" fill="none" stroke="#0b1324" stroke-width="2.5" stroke-linecap="round" />
+          `;
+        } else {
+          sparkles.setAttribute("opacity", "0");
+          face.innerHTML = `
+            <circle cx="35" cy="62" r="3" fill="#0b1324" />
+            <circle cx="53" cy="62" r="3" fill="#0b1324" />
+            <path d="M39 73 Q44 69 49 73" fill="none" stroke="#0b1324" stroke-width="2.3" stroke-linecap="round" />
+          `;
+        }
+
+        document.getElementById("waterPctBadge").textContent = `${pct}%`;
+        const titleEl = document.getElementById("waterMoodTitle");
+        const subEl = document.getElementById("waterMoodSub");
+        if (pct >= 100) {
+          titleEl.textContent = "🎉 2,500ml 달성! 상쾌해요";
+          subEl.textContent = "오늘 수분 목표를 완벽하게 채웠습니다.";
+        } else if (pct >= 50) {
+          titleEl.textContent = "💧 절반 돌파! 기분 좋아지는 중";
+          subEl.textContent = `${Math.max(0, targetMl - waterMl)}ml만 더 마시면 완료!`;
+        } else {
+          titleEl.textContent = "💧 물방울이 목말라요!";
+          subEl.textContent = `${Math.max(0, targetMl - waterMl)}ml 남았어요 · 250ml씩 체크`;
+        }
+
+        const cups = Math.floor(waterMl / 250);
+        document.getElementById("waterCupDots").innerHTML = Array.from({ length: 10 }, (_, i) =>
+          `<div class="cup-dot ${i < cups ? "filled" : ""}">${i < cups ? "✓" : i + 1}</div>`
+        ).join("");
+
+        const stage = document.getElementById("waterStage");
+        if (animatePop) {
+          stage.classList.remove("pop");
+          void stage.offsetWidth;
+          stage.classList.add("pop");
+          setTimeout(() => stage.classList.remove("pop"), 240);
+        }
+      }
+
+      function renderDietReview(meals, totals, targets, waterMl) {
+        const pill = document.getElementById("dietGradePill");
+        const emojiLine = document.getElementById("foodEmojiLine");
+        const opinionBox = document.getElementById("expertOpinionBox");
+        const recBox = document.getElementById("nextRecommendationBox");
+
+        if (!meals.length) {
+          pill.textContent = "🍽️ 대기";
+          emojiLine.textContent = "🍽️ 아직 기록된 음식·음료가 없습니다.";
+          opinionBox.innerHTML =
+            "1) 기록을 추가하면 단백질·지방·당류 밸런스를 평가합니다.<br />" +
+            "2) 위 배출과 근손실 방지를 기준으로 좋은 점과 아쉬운 점을 짚어드립니다.<br />" +
+            "3) 하루 누적 기록 기준으로 다음 끼니 조절 방향을 안내합니다.";
+          recBox.innerHTML =
+            "💡 <strong>잔여 영양소·추천 가이드:</strong> 목표 칼로리·단백질을 채울 수 있는 저당 고단백 식품을 먼저 배치해 보세요.";
+          return;
+        }
+
+        const emojis = meals.map((m) => {
+          const t = `${m.note || ""}`;
+          if (/음료|프로핏|셰이크|커피|차|말차|우유|물|라떼/.test(t)) return "🥤";
+          if (/샐러드|연어|언위치|채소|토마토/.test(t)) return "🥗";
+          if (/달걀|계란/.test(t)) return "🥚";
+          if (/닭|고기|스테이크|수육|소고기/.test(t)) return "🍗";
+          return "🍽️";
+        });
+
+        const remKcal = Math.round(targets.kcal - totals.kcal);
+        const remProt = Math.max(0, round1(targets.prot - totals.prot));
+        const remCarb = Math.max(0, round1(targets.carb - totals.carb));
+        const remFat = Math.max(0, round1(targets.fat - totals.fat));
+        const remSugar = Math.max(0, round1(targets.sugar - totals.sugar));
+        const overFat = totals.fat > targets.fat;
+        const overSugar = totals.sugar > targets.sugar;
+        const goodProt = totals.prot >= targets.prot * 0.7;
+
+        if (overFat || overSugar) pill.textContent = "⚠️ 주의";
+        else if (goodProt && remKcal >= 0) pill.textContent = "✅ 우수";
+        else pill.textContent = "📊 진행중";
+
+        emojiLine.textContent = `${Array.from(new Set(emojis)).join(" ")} 섭취 요약: ${meals.slice(0, 4).map((m) => m.note || `${m.kcal}kcal`).join(", ")}`;
+
+        const line1 = goodProt
+          ? `단백질(${round1(totals.prot)}g) 확보가 잘 되어 GLP-1 감량 중 근손실 방어에 유리합니다.`
+          : `단백질(${round1(totals.prot)}g / ${targets.prot}g)이 아직 부족해 다음 끼니에 살코기·음료 보완이 필요합니다.`;
+        const line2 = overFat
+          ? `지방이 상한(${targets.fat}g)을 초과해 위 배출이 늦어질 수 있으니 저녁엔 기름기·드레싱을 줄이세요.`
+          : `지방(${round1(totals.fat)}g)과 당류(${round1(totals.sugar)}g)를 상한 이내로 관리한 점은 긍정적입니다.`;
+        const line3 = overSugar
+          ? `당류 초과가 보여 가당 음료·소스는 피하고 미온수 위주로 마무리하는 것이 좋습니다.`
+          : `수분(${waterMl}/${targets.water}ml)과 총 열량(${Math.round(totals.kcal)}/${targets.kcal}kcal) 흐름을 유지하면 안정적입니다.`;
+        opinionBox.innerHTML = `1) ${line1}<br />2) ${line2}<br />3) ${line3}`;
+
+        let recFoods = "수비드 닭가슴살 100~150g + 오이·방울토마토";
+        if (remProt >= 25 && remFat <= 8) recFoods = "무가당 단백질 음료 1팩 + 흰자/달걀 1~2개";
+        else if (remKcal <= 250) recFoods = "무가당 단백질 음료(약 130kcal) 또는 미온수·허브티";
+        else if (remCarb >= 20) recFoods = "샐러디 연어/닭가슴살 볼(소스 절반) 또는 언위치";
+        recBox.innerHTML =
+          `💡 <strong>남은 권장량:</strong> ${Math.max(0, remKcal)} kcal · 탄 ${remCarb}g · 단 ${remProt}g · 지 상한 ${remFat}g · 당 상한 ${remSugar}g<br />` +
+          `<strong>추천 조합:</strong> ${recFoods} (21:30 이후엔 가벼운 단백질·수분만 권장)`;
       }
 
       function renderChart() {
@@ -573,13 +901,14 @@
         `;
       }
 
-      function render() {
+      function render(animateWaterPop = false) {
         document.getElementById("dateInput").value = activeDate;
         document.getElementById("dayLabel").textContent = activeDate === toDateKey() ? "오늘" : activeDate;
 
-        // 투약
+        const logDates = Object.keys(state.pens.logs || {}).sort();
         const rem = Math.max(0, state.pens.total - state.pens.used);
         document.getElementById("penRemainingText").textContent = `${rem} / ${state.pens.total}펜`;
+        document.getElementById("nextDoseText").textContent = logDates.length ? addDaysKey(logDates[logDates.length - 1], 7) : "미설정";
         const doseDone = Boolean(state.pens.logs[activeDate]);
         document.getElementById("doseBadge").textContent = doseDone ? "완료" : "대기";
         document.getElementById("doseBadge").className = doseDone ? "pill ok" : "pill";
@@ -602,7 +931,6 @@
           });
         });
 
-        // 체중
         const latestW = state.weights[state.weights.length - 1];
         document.getElementById("currentWeightText").textContent = latestW ? `${latestW.kg.toFixed(1)} kg` : "--.- kg";
         document.getElementById("goalBadge").textContent = `목표 ${Number(state.goalWeight).toFixed(1)} kg`;
@@ -612,15 +940,14 @@
         document.getElementById("linkStatusPill").textContent = state.weightLinked ? "체중연동 ON" : "체중연동 OFF";
         renderChart();
 
-        // 영양/수분
         const day = ensureDay(activeDate);
         const targets = getTargets();
         const totals = (day.meals || []).reduce((a, m) => ({
-          kcal: a.kcal + (Number(m.kcal) || 0),
-          carb: a.carb + (Number(m.carb) || 0),
-          prot: a.prot + (Number(m.prot) || 0),
-          fat: a.fat + (Number(m.fat) || 0),
-          sugar: a.sugar + (Number(m.sugar) || 0)
+          kcal: a.kcal + clampNonNeg(m.kcal),
+          carb: a.carb + clampNonNeg(m.carb),
+          prot: a.prot + clampNonNeg(m.prot),
+          fat: a.fat + clampNonNeg(m.fat),
+          sugar: a.sugar + clampNonNeg(m.sugar)
         }), { kcal: 0, carb: 0, prot: 0, fat: 0, sugar: 0 });
 
         const calRemain = Math.round(targets.kcal - totals.kcal);
@@ -652,8 +979,8 @@
         }).join("");
 
         document.getElementById("waterText").textContent = `${day.waterMl} / ${targets.water} ml`;
+        renderWaterGraphic(day.waterMl, targets.water, animateWaterPop);
 
-        // 타임라인
         const meals = day.meals || [];
         document.getElementById("timelineCount").textContent = `총 ${meals.length}개 기록`;
         const list = document.getElementById("mealList");
@@ -664,7 +991,7 @@
               <button class="btn small" data-del="${m.id}" type="button">삭제</button>
             </div>
             <div class="row-wrap" style="margin-top:6px;">
-              <span class="pill active">${m.kcal} kcal</span>
+              <span class="pill active">${round1(m.kcal)} kcal</span>
               <span class="pill">탄 ${round1(m.carb)}g</span>
               <span class="pill">단 ${round1(m.prot)}g</span>
               <span class="pill">지 ${round1(m.fat)}g</span>
@@ -680,18 +1007,46 @@
             saveLocal(); render();
           });
         });
+
+        renderDietReview(meals, totals, targets, day.waterMl);
+
+        const workouts = state.workouts || {};
+        const doneToday = Boolean(workouts[activeDate]?.squat50);
+        const totalSets = Object.values(workouts).filter((w) => w && w.squat50).length;
+        document.getElementById("squatCountBadge").textContent = `누적 ${totalSets}세트 (${totalSets * 50}회)`;
+        document.getElementById("squatStatusText").textContent = doneToday ? "오늘 스쿼트 50회 완료!" : "오늘 스쿼트 50회 미완료";
+        const squatBtn = document.getElementById("toggleSquatBtn");
+        squatBtn.textContent = doneToday ? "스쿼트 완료 취소" : "✓ 스쿼트 50회 완료";
+        squatBtn.className = doneToday ? "btn toggle on" : "btn primary";
       }
 
-      function shiftDate(delta) {
-        const [y, m, d] = activeDate.split("-").map(Number);
-        const dt = new Date(y, m - 1, d + delta);
-        activeDate = toDateKey(dt);
-        render();
+      function mergeDaysSafely(baseDays, incomingDays) {
+        const merged = { ...(baseDays || {}) };
+        Object.entries(incomingDays || {}).forEach(([dateKey, incomingDay]) => {
+          if (!incomingDay || typeof incomingDay !== "object") return;
+          const prev = merged[dateKey] || { waterMl: 0, meals: [] };
+          const mealMap = new Map((prev.meals || []).map((m) => [String(m.id), m]));
+          (incomingDay.meals || []).forEach((m) => {
+            if (!m || m.id == null) return;
+            const existing = mealMap.get(String(m.id));
+            mealMap.set(String(m.id), {
+              ...(existing || {}),
+              ...m,
+              createdAt: Number(m.createdAt ?? existing?.createdAt ?? m.id) || Date.now(),
+              thumbs: Array.isArray(m.thumbs) && m.thumbs.length ? m.thumbs : (existing?.thumbs || [])
+            });
+          });
+          merged[dateKey] = {
+            waterMl: clampNonNeg(incomingDay.waterMl ?? prev.waterMl, 20000),
+            meals: Array.from(mealMap.values()).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+          };
+        });
+        return merged;
       }
 
       function bindEvents() {
-        document.getElementById("prevDayBtn").addEventListener("click", () => shiftDate(-1));
-        document.getElementById("nextDayBtn").addEventListener("click", () => shiftDate(1));
+        document.getElementById("prevDayBtn").addEventListener("click", () => { activeDate = addDaysKey(activeDate, -1); render(); });
+        document.getElementById("nextDayBtn").addEventListener("click", () => { activeDate = addDaysKey(activeDate, 1); render(); });
         document.getElementById("todayBtn").addEventListener("click", () => { activeDate = toDateKey(); render(); });
         document.getElementById("dateInput").addEventListener("change", (e) => { if (e.target.value) { activeDate = e.target.value; render(); } });
 
@@ -715,7 +1070,7 @@
         document.getElementById("saveWeightBtn").addEventListener("click", () => {
           const kg = parseFloat(document.getElementById("weightInput").value);
           if (!Number.isFinite(kg) || kg <= 0) return;
-          state.weights.push({ date: activeDate, kg: round1(kg), at: Date.now() });
+          state.weights = normalizeWeights(state.weights.concat({ date: activeDate, kg: round1(kg), at: Date.now() }));
           document.getElementById("weightInput").value = "";
           saveLocal(); render();
         });
@@ -734,8 +1089,8 @@
         document.querySelectorAll("[data-water]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const day = ensureDay(activeDate);
-            day.waterMl = Math.max(0, day.waterMl + Number(btn.dataset.water));
-            saveLocal(); render();
+            day.waterMl = Math.max(0, Math.min(20000, day.waterMl + Number(btn.dataset.water)));
+            saveLocal(); render(true);
           });
         });
 
@@ -758,7 +1113,8 @@
         });
         document.getElementById("cameraInput").addEventListener("change", (e) => addFilesToDraft(e.target.files));
         document.getElementById("albumInput").addEventListener("change", (e) => addFilesToDraft(e.target.files));
-        document.getElementById("analyzeAiBtn").addEventListener("click", analyzeMeal);
+        document.getElementById("analyzeAiBtn").addEventListener("click", () => analyzeMeal(false));
+        document.getElementById("reanalyzeHdBtn").addEventListener("click", () => analyzeMeal(true));
 
         document.getElementById("addMealBtn").addEventListener("click", () => {
           const day = ensureDay(activeDate);
@@ -768,11 +1124,11 @@
             id: now,
             createdAt: now,
             time,
-            kcal: Number(document.getElementById("kcalInput").value) || 0,
-            carb: Number(document.getElementById("carbInput").value) || 0,
-            prot: Number(document.getElementById("protInput").value) || 0,
-            fat: Number(document.getElementById("fatInput").value) || 0,
-            sugar: Number(document.getElementById("sugarInput").value) || 0,
+            kcal: clampNonNeg(document.getElementById("kcalInput").value, 5000),
+            carb: clampNonNeg(document.getElementById("carbInput").value, 500),
+            prot: clampNonNeg(document.getElementById("protInput").value, 400),
+            fat: clampNonNeg(document.getElementById("fatInput").value, 300),
+            sugar: clampNonNeg(document.getElementById("sugarInput").value, 300),
             note: document.getElementById("mealNote").value.trim(),
             thumbs: draftPhotos.map((p) => p.thumb)
           });
@@ -781,6 +1137,13 @@
           });
           draftPhotos = [];
           renderDraftPhotos();
+          saveLocal(); render();
+        });
+
+        document.getElementById("toggleSquatBtn").addEventListener("click", () => {
+          if (!state.workouts) state.workouts = {};
+          if (state.workouts[activeDate]?.squat50) delete state.workouts[activeDate];
+          else state.workouts[activeDate] = { squat50: true, reps: 50, at: Date.now() };
           saveLocal(); render();
         });
 
@@ -809,6 +1172,11 @@
           saveLocal(); render();
           document.getElementById("keySaveStatus").textContent = "저장 완료 (이 기기 브라우저에만 보관됨)";
         });
+        document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
+          try { localStorage.removeItem(API_KEY_STORAGE); localStorage.removeItem(MODEL_CACHE_KEY); } catch (_) {}
+          document.getElementById("apiKeyInput").value = "";
+          document.getElementById("keySaveStatus").textContent = "API 키와 모델 캐시를 삭제했습니다.";
+        });
         excludeCheck.addEventListener("change", syncJson);
         document.getElementById("copyJsonBtn").addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(JSON.stringify(buildExportPayload(excludeCheck.checked))); } catch (_) {}
@@ -823,8 +1191,26 @@
         document.getElementById("mergeJsonBtn").addEventListener("click", () => {
           try {
             const incoming = JSON.parse(document.getElementById("jsonBox").value);
-            state = { ...defaultState(), ...state, ...incoming, days: { ...state.days, ...(incoming.days || {}) } };
-            saveLocal("병합 완료"); render();
+            const mergedPens = {
+              ...defaultState().pens,
+              ...(state.pens || {}),
+              ...(incoming.pens || {}),
+              logs: { ...(state.pens?.logs || {}), ...(incoming.pens?.logs || {}) }
+            };
+            const logCount = Object.keys(mergedPens.logs).length;
+            if (incoming.pens?.used == null && logCount > 0) mergedPens.used = Math.min(mergedPens.total, logCount);
+            state = {
+              ...defaultState(),
+              ...state,
+              ...incoming,
+              pens: mergedPens,
+              weights: normalizeWeights((state.weights || []).concat(incoming.weights || [])),
+              days: mergeDaysSafely(state.days, incoming.days),
+              workouts: { ...(state.workouts || {}), ...(incoming.workouts || {}) }
+            };
+            const removed = pruneExpiredPhotos();
+            saveLocal(removed ? `병합·만료 ${removed}장 정리` : "병합 완료");
+            render();
           } catch (_) {
             document.getElementById("keySaveStatus").textContent = "JSON 형식이 올바르지 않습니다.";
           }
