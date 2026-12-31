@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -498,6 +497,7 @@
         return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 12, Number.isFinite(mm) ? mm : 0, 0).getTime();
       };
 
+      // updatedAt을 0으로 두어 앱 재실행 시 저장된 기존 기록(lsTs / idbTs > 0)이 항상 정상 복원되도록 수정
       const defaultState = () => ({
         goalWeight: 85.0,
         weightLinked: true,
@@ -505,7 +505,7 @@
         weights: [],
         days: {},
         workouts: {},
-        updatedAt: Date.now()
+        updatedAt: 0
       });
 
       let state = defaultState();
